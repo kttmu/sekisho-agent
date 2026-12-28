@@ -1,0 +1,225 @@
+{
+  "name": "sekisho-agent",
+  "displayName": "Sekisho Agent",
+  "description": "Microsoft 365 Copilot Chat を頭脳にした、承認型のコーディングエージェント（要求仕様書からの計画・実装・検証・進捗管理）",
+  "version": "0.3.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "sekishoAgent",
+          "title": "Sekisho Agent",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "sekishoAgent": [
+        {
+          "type": "webview",
+          "id": "sekishoAgent.chat",
+          "name": "チャット"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "sekishoAgent.openChat",
+        "title": "Sekisho Agent: 右側のチャットを開く"
+      },
+      {
+        "command": "sekishoAgent.askAboutSelection",
+        "title": "Sekisho Agent: 選択範囲について指示する"
+      },
+      {
+        "command": "sekishoAgent.newChat",
+        "title": "Sekisho Agent: 新しいチャットを始める"
+      },
+      {
+        "command": "sekishoAgent.startProject",
+        "title": "Sekisho Agent: 要求仕様書から開発する"
+      },
+      {
+        "command": "sekishoAgent.resumeProject",
+        "title": "Sekisho Agent: 開発を再開する"
+      },
+      {
+        "command": "sekishoAgent.retryProject",
+        "title": "Sekisho Agent: 失敗・停止したタスクを再実行する"
+      },
+      {
+        "command": "sekishoAgent.showPlan",
+        "title": "Sekisho Agent: 開発計画を開く"
+      },
+      {
+        "command": "sekishoAgent.showReport",
+        "title": "Sekisho Agent: 開発結果報告を開く"
+      },
+      {
+        "command": "sekishoAgent.switchMode",
+        "title": "Sekisho Agent: 使用するAIを切り替える（Copilot / Claude）"
+      },
+      {
+        "command": "sekishoAgent.restart",
+        "title": "Sekisho Agent: Pythonプロセスを再起動する"
+      },
+      {
+        "command": "sekishoAgent.verifySendLog",
+        "title": "Sekisho Agent: 送信の記録を検証する"
+      },
+      {
+        "command": "sekishoAgent.exportSendLog",
+        "title": "Sekisho Agent: 送信の記録をCSVに出力する"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "sekishoAgent.askAboutSelection",
+          "when": "editorHasSelection",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "sekishoAgent.startProject",
+          "when": "resourceExtname == .md",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Sekisho Agent",
+      "properties": {
+        "sekishoAgent.mode": {
+          "type": "string",
+          "enum": [
+            "copilot",
+            "claude"
+          ],
+          "enumDescriptions": [
+            "Microsoft 365 Copilot Chat（Edgeの画面操作）",
+            "Claude Code CLI（claude -p）"
+          ],
+          "default": "copilot",
+          "description": "使用するAI"
+        },
+        "sekishoAgent.claudePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "claudeモード: Claude Code CLI の場所。空欄なら自動検出（PATH → ~/.local/bin → VS Code拡張に同梱のもの）"
+        },
+        "sekishoAgent.claudeModel": {
+          "type": "string",
+          "default": "",
+          "description": "claudeモード: モデル名（例: sonnet, opus）。空欄ならCLIの既定"
+        },
+        "sekishoAgent.approvalMode": {
+          "type": "string",
+          "enum": [
+            "strict",
+            "plan"
+          ],
+          "enumDescriptions": [
+            "検証コマンドも、実行のたびに承認する",
+            "計画の承認画面に示した Python のテスト・検証コマンドは、個別の承認なしで実行する（AIが書いたテストコードも実行されます）"
+          ],
+          "default": "plan",
+          "scope": "machine",
+          "description": "コマンドの承認方式。git status や ls などの確認は、どちらでも自動で実行します。ファイルの削除、gitのコミット、パッケージの操作は、どちらでも必ず承認を求めます"
+        },
+        "sekishoAgent.claudeNativeRead": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "description": "claudeモード: 作業フォルダ内の読み取りと検索を、Claude Code自身のツールで行う（AIが選んだファイルの内容が送信されます）"
+        },
+        "sekishoAgent.allowedPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "作業フォルダのほかに、AIのアクセスを許可するフォルダ（絶対パス）。作業フォルダの親とドライブ全体は登録できません。ここと作業フォルダ以外は、読み取りも変更もできません"
+        },
+        "sekishoAgent.readDenyPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "AIに内容を読み取らせないファイル（例: **/secrets/**）。ユーザー設定と作業フォルダの設定を合わせて使います。Copilot・Claudeの両方に適用します。.env* は常に対象"
+        },
+        "sekishoAgent.confirmPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "AIに送る前に、画面で確認するファイル（例: **/設計/**）。ユーザー設定と作業フォルダの設定を合わせて使います"
+        },
+        "sekishoAgent.confidentialWords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "社外秘の語（例: 社外秘、製品の開発名）。送信文に含まれていれば、画面で確認します。ユーザー設定と作業フォルダの設定を合わせて使います"
+        },
+        "sekishoAgent.reviewEverySend": {
+          "type": "boolean",
+          "default": false,
+          "description": "AIへの送信のたびに、送る内容の全文を画面で確認する"
+        },
+        "sekishoAgent.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Python実行コマンド。空欄なら Windows は py、それ以外は python3"
+        },
+        "sekishoAgent.maxSteps": {
+          "type": "number",
+          "default": 50,
+          "description": "通常の指示1回で実行するアクションの最大数"
+        },
+        "sekishoAgent.taskSteps": {
+          "type": "number",
+          "default": 25,
+          "description": "開発タスク1つで実行するアクションの最大数"
+        },
+        "sekishoAgent.maxAttempts": {
+          "type": "number",
+          "default": 3,
+          "description": "開発タスク1つの最大試行回数（検証不合格時の再実行を含む）"
+        },
+        "sekishoAgent.maxChars": {
+          "type": "number",
+          "default": 0,
+          "description": "AIに返す操作結果1件の最大文字数。0 ならモード別の既定（copilot: 2,500 / claude: 20,000）"
+        },
+        "sekishoAgent.requirementPattern": {
+          "type": "string",
+          "default": "",
+          "description": "要求IDの正規表現（空欄なら REQ-001 / Req-ANS-SYS-EVENT-4 / FR-1 などを自動認識）"
+        },
+        "sekishoAgent.includeActiveFile": {
+          "type": "boolean",
+          "default": true,
+          "description": "指示に、開いているファイル名と選択行を自動で添える"
+        }
+      }
+    }
+  }
+}
